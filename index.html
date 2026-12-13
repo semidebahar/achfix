@@ -139,7 +139,7 @@ details.demo{background:var(--card);border-radius:12px;padding:10px 14px;margin:
 .flash.show .flash-in{transform:scale(1)}
 .flash-ic{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:700 44px/1 Inter,sans-serif;color:#fff}
 .flash.ok .flash-ic{background:var(--ok)}.flash.slot .flash-ic{background:var(--ink);color:var(--card)}.flash.dup .flash-ic{background:var(--warn)}.flash.bad .flash-ic{background:var(--bad)}
-.flash-t{font:700 30px/1.1 "Barlow Condensed",sans-serif;text-align:center}.flash-s{font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums;text-align:center}
+.flash-t{font:700 30px/1.1 "Barlow Condensed",sans-serif;text-align:center}.flash-s{white-space:pre-line;font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums;text-align:center}
 @media print{body{background:#fff}nav#nav,header,.noprint{display:none!important}#app{padding:0;max-width:none}.labels{grid-template-columns:repeat(3,1fr)}.poster{border:0}}
 </style>
 <nav id="nav" hidden></nav>
@@ -3023,7 +3023,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       typeNumber: 'Sendungsnummer eintippen', store: 'Einlagern', today: 'Heute', storedToday: 'heute eingelagert',
       undo: 'Rückgängig', moveHere: 'Hierher umlagern', already: 'Schon eingelagert in', secondCode: 'Zweiter Barcode zugeordnet',
       noSlot: 'Bitte zuerst ein Fach wählen oder scannen.', slotSet: 'Fach aktiv', notParcel: 'Kein Paket-Barcode erkannt',
-      cameraBlocked: 'Kamera hier nicht verfügbar. Nutze „Foto vom Etikett“ oder tippe die Nummer ein.', noCode: 'Kein Barcode im Foto gefunden. Näher ran, gerade halten, gutes Licht.', reading: 'Foto wird gelesen …', light: 'Licht', scanned: 'Gescannt',
+      cameraBlocked: 'Kamera hier nicht verfügbar. Nutze „Foto vom Etikett“ oder tippe die Nummer ein.', noCode: 'Kein Barcode im Foto gefunden. Näher ran, gerade halten, gutes Licht.', reading: 'Foto wird gelesen …', light: 'Licht', scanned: 'Gescannt', alreadyScanned: 'Schon gescannt', liesIn: 'liegt in diesem Fach', since: 'seit',
       pickupHint: 'Kunden-Code, Sendungsnummer oder die letzten 4 Ziffern', find: 'Suchen', idCheck: 'Ausweis prüfen: Name auf dem Paket = Ausweis.',
       handed: 'Ausgegeben', confirmScan: 'Zur Kontrolle das Paket scannen: passt es, wird es automatisch ausgebucht.', wrong: 'Falsches Paket! Nicht zu diesem Kunden.',
       nothing: 'Nichts gefunden.', search: 'Suchen: letzte Ziffern, Fach (z. B. 21-5) oder Nummer', all: 'Alle', inShop: 'im Shop', days: 'Tage',
@@ -3049,7 +3049,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       typeNumber: 'Takip numarasını yaz', store: 'Kaydet', today: 'Bugün', storedToday: 'bugün kabul edildi',
       undo: 'Geri al', moveHere: 'Buraya taşı', already: 'Zaten kayıtlı:', secondCode: 'İkinci barkod eşleştirildi',
       noSlot: 'Önce bir göz seç ya da okut.', slotSet: 'Göz aktif', notParcel: 'Paket barkodu tanınmadı',
-      cameraBlocked: 'Kamera burada açılamıyor. "Etiketin fotoğrafı"nı kullan ya da numarayı yaz.', noCode: 'Fotoğrafta barkod bulunamadı. Yaklaş, düz tut, ışık iyi olsun.', reading: 'Fotoğraf okunuyor …', light: 'Işık', scanned: 'Okundu',
+      cameraBlocked: 'Kamera burada açılamıyor. "Etiketin fotoğrafı"nı kullan ya da numarayı yaz.', noCode: 'Fotoğrafta barkod bulunamadı. Yaklaş, düz tut, ışık iyi olsun.', reading: 'Fotoğraf okunuyor …', light: 'Işık', scanned: 'Okundu', alreadyScanned: 'Zaten okutuldu', liesIn: 'bu gözde duruyor', since: 'saat',
       pickupHint: 'Müşteri kodu, takip numarası ya da son 4 hane', find: 'Ara', idCheck: 'Kimliği kontrol et: paketteki isim = kimlik.',
       handed: 'Teslim edildi', confirmScan: 'Kontrol için paketi okut: doğruysa otomatik teslim edilir.', wrong: 'Yanlış paket! Bu müşteriye ait değil.',
       nothing: 'Bir şey bulunamadı.', search: 'Ara: son haneler, göz (ör. 21-5) ya da numara', all: 'Hepsi', inShop: 'dükkânda', days: 'gün',
@@ -3075,7 +3075,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       typeNumber: 'Type tracking number', store: 'Check in', today: 'Today', storedToday: 'checked in today',
       undo: 'Undo', moveHere: 'Move here', already: 'Already in', secondCode: 'Second barcode linked',
       noSlot: 'Choose or scan a slot first.', slotSet: 'Slot active', notParcel: 'No parcel barcode recognised',
-      cameraBlocked: 'Camera not available here. Use "Photo of label" or type the number.', noCode: 'No barcode found in the photo. Get closer, hold straight, good light.', reading: 'Reading photo …', light: 'Light', scanned: 'Scanned',
+      cameraBlocked: 'Camera not available here. Use "Photo of label" or type the number.', noCode: 'No barcode found in the photo. Get closer, hold straight, good light.', reading: 'Reading photo …', light: 'Light', scanned: 'Scanned', alreadyScanned: 'Already scanned', liesIn: 'it is in this slot', since: 'since',
       pickupHint: 'Customer code, tracking number or last 4 digits', find: 'Find', idCheck: 'Check ID: name on parcel = ID.',
       handed: 'Handed out', confirmScan: 'Scan the parcel to confirm: if it matches, it is checked out automatically.', wrong: 'Wrong parcel! Not for this customer.',
       nothing: 'Nothing found.', search: 'Search: last digits, slot (e.g. 21-5) or number', all: 'All', inShop: 'in shop', days: 'days',
@@ -3430,13 +3430,17 @@ window.FF_WASM_URL = "zxing_reader.wasm";
     let parcels = cls.filter((x) => x.type === 'parcel').map((x) => x.raw);
     if (!parcels.length) { if (typed) signal('bad', t('notParcel')); return; }
     const now = Date.now();
-    // The camera sees the same label many times a second while it is in view: ignore a code for 30 s
-    // after it was handled. Photos and typed numbers are deliberate and always count.
+    // The camera sees the same label many times a second while it stays in view: skip a code that
+    // was also seen in the last 2 s. Once the label leaves the picture and comes back, it counts as
+    // a new scan, so scanning a parcel again shows "already scanned" with its slot.
+    // Photos and typed numbers are deliberate and always count.
     session.seen = session.seen || new Map();
-    for (const [k, ts] of session.seen) if (now - ts > 30000) session.seen.delete(k);
-    if (source === 'cam') parcels = parcels.filter((c) => !session.seen.has(C.norm(c)));
+    if (source === 'cam') {
+      const fresh = parcels.filter((c) => !(now - (session.seen.get(C.norm(c)) || 0) < 2000));
+      parcels.forEach((c) => session.seen.set(C.norm(c), now));
+      parcels = fresh;
+    }
     if (!parcels.length) return;
-    parcels.forEach((c) => session.seen.set(C.norm(c), now));
     if (!session.slot) { signal('bad', t('noSlot')); return; }
     parcels = C.rankCodes(parcels);
     // Codes arriving within 1.5 s of a camera check-in belong to the same label (DHL and DPD print several).
@@ -3449,7 +3453,8 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       const carrier = hint || C.groupCarrier(parcels) || (session.carrier === 'Auto' ? null : session.carrier);
       const r = await api.checkin({ raw: parcels[0], slot: session.slot, carrier });
       if (r.duplicate) {
-        signal('dup', t('already'), r.parcel.carrier + ' ···' + r.parcel.last4, r.parcel.slot);
+        const since = new Date(r.parcel.arrivedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        signal('dup', t('alreadyScanned'), `${t('liesIn')}\n${r.parcel.carrier} ···${r.parcel.last4} · ${t('since')} ${since}`, r.parcel.slot);
         session.log.unshift({ kind: 'dup', p: r.parcel, at: now });
       } else {
         for (const c of parcels.slice(1)) { try { await api.addBarcode(r.parcel.id, c); } catch (e) { /* ignore */ } }
@@ -3466,7 +3471,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
     const ul = $('#log'); if (!ul) return;
     ul.innerHTML = session.log.map((e, i) => e.kind === 'ok'
       ? `<li class="${e.undone ? 'undone' : ''}"><span class="ok">✓</span>${slotTag(e.p.slot)}<span class="car">${esc(e.p.carrier)}</span><span class="num">···${esc(e.p.last4)}</span>${e.undone ? '' : `<button class="lnk" data-undo="${i}">${t('undo')}</button>`}</li>`
-      : `<li class="dup"><span class="warn">!</span><span>${t('already')}</span>${slotTag(e.p.slot)}<span class="num">···${esc(e.p.last4)}</span>${e.p.slot !== session.slot && !e.moved ? `<button class="lnk" data-move="${i}">${t('moveHere')}</button>` : ''}</li>`).join('');
+      : `<li class="dup"><span class="warn">!</span><span>${t('alreadyScanned')} · ${t('liesIn')}</span>${slotTag(e.p.slot)}<span class="num">···${esc(e.p.last4)}</span>${e.p.slot !== session.slot && !e.moved ? `<button class="lnk" data-move="${i}">${t('moveHere')}</button>` : ''}</li>`).join('');
     $$('[data-undo]', ul).forEach((b) => { b.onclick = async () => { const e = session.log[+b.dataset.undo]; await api.undoCheckin(e.p.id); e.undone = true; session.last = null; const c = $('#cnt'); if (c) c.textContent = Math.max(0, (+c.textContent || 0) - 1); renderLog(); }; });
     $$('[data-move]', ul).forEach((b) => { b.onclick = async () => { const e = session.log[+b.dataset.move]; e.p = await api.move(e.p.id, session.slot); e.moved = true; beep(true); renderLog(); }; });
   }
