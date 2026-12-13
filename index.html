@@ -131,12 +131,23 @@ details.demo{background:var(--card);border-radius:12px;padding:10px 14px;margin:
 .poster h1{font-size:clamp(38px,9vw,64px)}.poster h1 span{display:block;font-size:.45em;color:#555;margin-top:6px}
 .ps-shop{font-weight:600;margin:0}.ps-qr{width:min(320px,80%);margin:12px auto;border:6px solid #000;border-radius:12px;padding:6px}.ps-qr svg{display:block;width:100%;height:auto}
 .ps-lead{font-size:20px;font-weight:600}.ps-lead span{font-size:16px;font-weight:500;color:#444}.ps-url{font-size:12px;color:#666;word-break:break-all}
+.flash{position:fixed;inset:0;display:grid;justify-items:center;align-content:start;padding-top:max(64px,9vh);pointer-events:none;opacity:0;z-index:50;transition:opacity .08s}
+.flash.show{opacity:1}
+/* Screen-edge glow keeps the camera view free for the next label. */
+.flash.ok{box-shadow:inset 0 0 0 12px #1f9d55;background:rgba(18,122,60,.10)}.flash.slot{box-shadow:inset 0 0 0 12px #141210}.flash.dup{box-shadow:inset 0 0 0 12px #e08a00;background:rgba(168,98,0,.12)}.flash.bad{box-shadow:inset 0 0 0 12px #c4241a;background:rgba(196,36,26,.12)}
+.flash-in{background:var(--card);border-radius:20px;padding:16px 24px;display:grid;justify-items:center;gap:6px;min-width:240px;max-width:86vw;box-shadow:0 20px 50px -20px rgba(0,0,0,.6);transform:scale(.9);transition:transform .15s}
+.flash.show .flash-in{transform:scale(1)}
+.flash-ic{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font:700 44px/1 Inter,sans-serif;color:#fff}
+.flash.ok .flash-ic{background:var(--ok)}.flash.slot .flash-ic{background:var(--ink);color:var(--card)}.flash.dup .flash-ic{background:var(--warn)}.flash.bad .flash-ic{background:var(--bad)}
+.flash-t{font:700 30px/1.1 "Barlow Condensed",sans-serif;text-align:center}.flash-s{font-size:15px;color:var(--mut);font-variant-numeric:tabular-nums;text-align:center}
 @media print{body{background:#fff}nav#nav,header,.noprint{display:none!important}#app{padding:0;max-width:none}.labels{grid-template-columns:repeat(3,1fr)}.poster{border:0}}
 </style>
 <nav id="nav" hidden></nav>
 <div id="sheet" hidden></div>
 <div id="dlg" hidden><div class="box"><p id="dlg-msg"></p><div class="row gap"><button class="btn" id="dlg-ok">OK</button><button class="btn ghost" id="dlg-no">Abbrechen</button></div></div></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<div id="flash" class="flash" role="status" aria-live="assertive"></div>
+<label id="hap-l" aria-hidden="true" style="position:fixed;left:-200px;top:0;opacity:0"><input type="checkbox" switch tabindex="-1"></label>
 <script>
 /* FachFix core: shared by the browser app and the Node server.
  * Pure functions only: barcode parsing, matching keys, carriers, slots, dates. */
@@ -218,6 +229,27 @@ details.demo{background:var(--card);border-radius:12px;padding:10px 14px;margin:
     return null;
   }
 
+  /** DHL check digit (weights 4 and 9), used by the Leitcode and the 12-digit Identcode. */
+  function dhl49(n) {
+    let sum = 0;
+    for (let i = 0; i < n.length - 1; i++) sum += (+n[i]) * (i % 2 ? 9 : 4);
+    return (10 - (sum % 10)) % 10 === +n[n.length - 1];
+  }
+  const isITF = (format) => /^itf/i.test(String(format || ''));
+  /** The DHL routing code ("Leitcode", 14 digits, Interleaved 2 of 5) sits above the tracking
+   *  barcode on DHL labels. It is the same for every parcel to one address, so it must never be
+   *  taken as a parcel. Only judged for codes a scanner read (format known). */
+  function isDhlRoutingCode(text, format) {
+    const n = norm(text);
+    return isITF(format) && /^\d{14}$/.test(n) && dhl49(n);
+  }
+  /** Carrier from what the scanner saw: ITF 12-digit numbers or a Leitcode mean DHL. */
+  function carrierFromScan(items) {
+    for (const it of items) { const d = detectCarrier(it.text); if (d) return d; }
+    if (items.some((it) => isDhlRoutingCode(it.text, it.format) || (isITF(it.format) && /^\d{12}$/.test(norm(it.text)) && dhl49(norm(it.text))))) return 'DHL';
+    return null;
+  }
+
   /** Several codes from one label (one photo or camera frame): which one is the tracking number? */
   function rankCodes(codes) {
     const ns = codes.map(norm);
@@ -288,7 +320,7 @@ details.demo{background:var(--card);border-radius:12px;padding:10px 14px;margin:
 
   return {
     CARRIERS, DEFAULT_RETENTION, SLOT_PREFIX, TICKET_PREFIX, DAY,
-    norm, classify, candidateKeys, primaryKey, detectCarrier, rankCodes, groupCarrier, last4, keysOverlap,
+    norm, classify, candidateKeys, primaryKey, detectCarrier, rankCodes, groupCarrier, isDhlRoutingCode, carrierFromScan, last4, keysOverlap,
     slotList, slotLabel, leastFilledSlot, dueDate, isOverdue, startOfDay, ticketCode
   };
 });
@@ -2991,7 +3023,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       typeNumber: 'Sendungsnummer eintippen', store: 'Einlagern', today: 'Heute', storedToday: 'heute eingelagert',
       undo: 'Rückgängig', moveHere: 'Hierher umlagern', already: 'Schon eingelagert in', secondCode: 'Zweiter Barcode zugeordnet',
       noSlot: 'Bitte zuerst ein Fach wählen oder scannen.', slotSet: 'Fach aktiv', notParcel: 'Kein Paket-Barcode erkannt',
-      cameraBlocked: 'Kamera hier nicht verfügbar. Nutze „Foto vom Etikett“ oder tippe die Nummer ein.', noCode: 'Kein Barcode im Foto gefunden. Näher ran, gerade halten, gutes Licht.', reading: 'Foto wird gelesen …', light: 'Licht',
+      cameraBlocked: 'Kamera hier nicht verfügbar. Nutze „Foto vom Etikett“ oder tippe die Nummer ein.', noCode: 'Kein Barcode im Foto gefunden. Näher ran, gerade halten, gutes Licht.', reading: 'Foto wird gelesen …', light: 'Licht', scanned: 'Gescannt',
       pickupHint: 'Kunden-Code, Sendungsnummer oder die letzten 4 Ziffern', find: 'Suchen', idCheck: 'Ausweis prüfen: Name auf dem Paket = Ausweis.',
       handed: 'Ausgegeben', confirmScan: 'Zur Kontrolle das Paket scannen: passt es, wird es automatisch ausgebucht.', wrong: 'Falsches Paket! Nicht zu diesem Kunden.',
       nothing: 'Nichts gefunden.', search: 'Suchen: letzte Ziffern, Fach (z. B. 21-5) oder Nummer', all: 'Alle', inShop: 'im Shop', days: 'Tage',
@@ -3017,7 +3049,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       typeNumber: 'Takip numarasını yaz', store: 'Kaydet', today: 'Bugün', storedToday: 'bugün kabul edildi',
       undo: 'Geri al', moveHere: 'Buraya taşı', already: 'Zaten kayıtlı:', secondCode: 'İkinci barkod eşleştirildi',
       noSlot: 'Önce bir göz seç ya da okut.', slotSet: 'Göz aktif', notParcel: 'Paket barkodu tanınmadı',
-      cameraBlocked: 'Kamera burada açılamıyor. "Etiketin fotoğrafı"nı kullan ya da numarayı yaz.', noCode: 'Fotoğrafta barkod bulunamadı. Yaklaş, düz tut, ışık iyi olsun.', reading: 'Fotoğraf okunuyor …', light: 'Işık',
+      cameraBlocked: 'Kamera burada açılamıyor. "Etiketin fotoğrafı"nı kullan ya da numarayı yaz.', noCode: 'Fotoğrafta barkod bulunamadı. Yaklaş, düz tut, ışık iyi olsun.', reading: 'Fotoğraf okunuyor …', light: 'Işık', scanned: 'Okundu',
       pickupHint: 'Müşteri kodu, takip numarası ya da son 4 hane', find: 'Ara', idCheck: 'Kimliği kontrol et: paketteki isim = kimlik.',
       handed: 'Teslim edildi', confirmScan: 'Kontrol için paketi okut: doğruysa otomatik teslim edilir.', wrong: 'Yanlış paket! Bu müşteriye ait değil.',
       nothing: 'Bir şey bulunamadı.', search: 'Ara: son haneler, göz (ör. 21-5) ya da numara', all: 'Hepsi', inShop: 'dükkânda', days: 'gün',
@@ -3043,7 +3075,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       typeNumber: 'Type tracking number', store: 'Check in', today: 'Today', storedToday: 'checked in today',
       undo: 'Undo', moveHere: 'Move here', already: 'Already in', secondCode: 'Second barcode linked',
       noSlot: 'Choose or scan a slot first.', slotSet: 'Slot active', notParcel: 'No parcel barcode recognised',
-      cameraBlocked: 'Camera not available here. Use "Photo of label" or type the number.', noCode: 'No barcode found in the photo. Get closer, hold straight, good light.', reading: 'Reading photo …', light: 'Light',
+      cameraBlocked: 'Camera not available here. Use "Photo of label" or type the number.', noCode: 'No barcode found in the photo. Get closer, hold straight, good light.', reading: 'Reading photo …', light: 'Light', scanned: 'Scanned',
       pickupHint: 'Customer code, tracking number or last 4 digits', find: 'Find', idCheck: 'Check ID: name on parcel = ID.',
       handed: 'Handed out', confirmScan: 'Scan the parcel to confirm: if it matches, it is checked out automatically.', wrong: 'Wrong parcel! Not for this customer.',
       nothing: 'Nothing found.', search: 'Search: last digits, slot (e.g. 21-5) or number', all: 'All', inShop: 'in shop', days: 'days',
@@ -3069,15 +3101,49 @@ window.FF_WASM_URL = "zxing_reader.wasm";
 
   /* ---------------- feedback ---------------- */
   let actx = null;
-  function beep(ok) {
+  // Phones only allow sound after a tap: open the audio channel on the first touch anywhere.
+  function unlockAudio() {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      const o = actx.createOscillator(), g = actx.createGain();
-      o.frequency.value = ok ? 1320 : 240; o.type = ok ? 'sine' : 'square';
-      g.gain.setValueAtTime(0.15, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + (ok ? 0.12 : 0.35));
-      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + (ok ? 0.12 : 0.35));
+      if (actx.state === 'suspended') actx.resume();
+      const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0);
     } catch (e) { /* no audio */ }
-    try { navigator.vibrate && navigator.vibrate(ok ? 40 : [80, 60, 80]); } catch (e) { /* ignore */ }
+  }
+  document.addEventListener('pointerdown', unlockAudio, { passive: true });
+  const TONES = { ok: [[1500, 0.07], [0, 0.03], [1900, 0.09]], slot: [[1000, 0.12]], dup: [[440, 0.12], [0, 0.06], [440, 0.12]], bad: [[200, 0.4]] };
+  function tone(kind) {
+    try {
+      if (!actx) return; if (actx.state === 'suspended') actx.resume();
+      let at = actx.currentTime;
+      for (const [f, d] of TONES[kind] || TONES.ok) {
+        if (f) {
+          const o = actx.createOscillator(), g = actx.createGain();
+          o.type = kind === 'bad' ? 'square' : 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.25, at + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, at + d);
+          o.connect(g); g.connect(actx.destination); o.start(at); o.stop(at + d + 0.02);
+        }
+        at += d;
+      }
+    } catch (e) { /* no audio */ }
+  }
+  // Vibration: Android via navigator.vibrate. iPhone browsers have no vibration API; Safari on
+  // iOS 18+ gives a haptic tick when a switch control is toggled, which we use as a fallback.
+  const VIB = { ok: 60, slot: 40, dup: [90, 70, 90], bad: [250, 80, 250] };
+  function haptic(kind) {
+    try { if (navigator.vibrate && navigator.vibrate(VIB[kind] || 60)) return; } catch (e) { /* ignore */ }
+    const lb = $('#hap-l'); if (!lb) return;
+    const n = Array.isArray(VIB[kind]) ? 2 : 1;
+    for (let i = 0; i < n; i++) setTimeout(() => { try { lb.click(); } catch (e) { /* ignore */ } }, i * 140);
+  }
+  function beep(ok) { tone(ok ? 'ok' : 'bad'); haptic(ok ? 'ok' : 'bad'); }
+  /** Big, unmissable scan confirmation: sound, vibration and a full-screen flash with the result. */
+  function signal(kind, title, sub, tagSlot) {
+    tone(kind); haptic(kind);
+    const el = $('#flash');
+    el.className = 'flash ' + kind;
+    el.innerHTML = `<div class="flash-in"><div class="flash-ic">${{ ok: '✓', slot: '▦', dup: '!', bad: '✕' }[kind]}</div><div class="flash-t">${esc(title)}</div>${tagSlot ? slotTag(tagSlot, true) : ''}${sub ? `<div class="flash-s">${esc(sub)}</div>` : ''}</div>`;
+    void el.offsetWidth; el.classList.add('show');
+    clearTimeout(signal.tm); signal.tm = setTimeout(() => el.classList.remove('show'), kind === 'ok' || kind === 'slot' ? 1000 : 1800);
   }
   function toast(msg, kind) {
     const el = $('#toast');
@@ -3177,13 +3243,13 @@ window.FF_WASM_URL = "zxing_reader.wasm";
     async readFrame(f, W, det) {
       if (W) {
         const r = await W.readBarcodes(f.data, { tryHarder: true, formats: FORMATS_WASM, maxNumberOfSymbols: 4 });
-        return r.filter((x) => x.isValid !== false && x.text).map((x) => x.text);
+        return r.filter((x) => x.isValid !== false && x.text).map((x) => ({ text: x.text, format: x.format }));
       }
-      if (det) { const r = await det.detect(f.cv); return r.map((x) => x.rawValue); }
+      if (det) { const r = await det.detect(f.cv); return r.map((x) => ({ text: x.rawValue, format: x.format })); }
       if (window.ZXing) {
         const Z = window.ZXing; const rd = new Z.MultiFormatReader(); rd.setHints(this.zxHints());
         for (const B of [Z.HybridBinarizer, Z.GlobalHistogramBinarizer]) {
-          try { return [rd.decode(new Z.BinaryBitmap(new B(new Z.HTMLCanvasElementLuminanceSource(f.cv)))).getText()]; } catch (e) { /* next */ }
+          try { const res = rd.decode(new Z.BinaryBitmap(new B(new Z.HTMLCanvasElementLuminanceSource(f.cv)))); return [{ text: res.getText(), format: Z.BarcodeFormat[res.getBarcodeFormat()] }]; } catch (e) { /* next */ }
         }
       }
       return [];
@@ -3236,12 +3302,12 @@ window.FF_WASM_URL = "zxing_reader.wasm";
         const W = await wasm();
         const det = W ? null : await this.detector();
         const iw = img.naturalWidth, ih = img.naturalHeight;
-        const found = new Set();
+        const found = new Map();
         for (const r of PHOTO_REGIONS) {
           for (const enhance of [false, true]) {
             for (const rot of (W ? [0] : [0, 90])) {   // ZXing C++ already handles any rotation
-              try { for (const c of await this.readFrame(frame(img, iw, ih, r, W ? 2000 : 1600, enhance, rot), W, det)) found.add(c); } catch (e) { /* next */ }
-              if (found.size) return Array.from(found);
+              try { for (const c of await this.readFrame(frame(img, iw, ih, r, W ? 2000 : 1600, enhance, rot), W, det)) found.set(c.text, c); } catch (e) { /* next */ }
+              if (found.size) return Array.from(found.values());
               await new Promise((ok) => setTimeout(ok, 0));
             }
           }
@@ -3252,7 +3318,14 @@ window.FF_WASM_URL = "zxing_reader.wasm";
   };
 
   /** A scan box: live camera, photo fallback and typed entry, all reporting codes to onCode. */
-  function scanBox(id, placeholder, onCode, btn) {
+  function scanBox(id, placeholder, onCodes, btn) {
+    // Scanned items are {text, format}. The DHL routing code is dropped here (never a parcel),
+    // but it still tells us the label is DHL.
+    const onCode = (items, source) => {
+      const kept = source === 'typed' ? items : items.filter((it) => !C.isDhlRoutingCode(it.text, it.format));
+      if (!kept.length) return;
+      return onCodes(kept.map((it) => it.text), source, C.carrierFromScan(items));
+    };
     return {
       html: `<div class="scan" id="${id}">
         <div class="vwrap" hidden><video muted playsinline></video><i class="aim"></i><button type="button" class="btn sm torch" hidden>${t('light')}</button></div>
@@ -3279,13 +3352,13 @@ window.FF_WASM_URL = "zxing_reader.wasm";
           if (!f) return;
           toast(t('reading'));
           const codes = await Scanner.fromFile(f).catch(() => []);
-          if (!codes.length) { beep(false); toast(t('noCode'), 'warn'); return; }
+          if (!codes.length) { signal('bad', t('noCode')); return; }
           await onCode(codes, 'photo');
         };
         $('form', box).onsubmit = (ev) => {
           ev.preventDefault();
           const inp = $('input.inp', box); const v = inp.value.trim();
-          if (v) { onCode([v], 'typed'); inp.value = ''; }
+          if (v) { onCode([{ text: v, format: null }], 'typed'); inp.value = ''; }
         };
       }
     };
@@ -3345,17 +3418,17 @@ window.FF_WASM_URL = "zxing_reader.wasm";
     const el = $('#slot-now'); if (el) { el.innerHTML = slotTag(s, true); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
   }
   /** One scan event: the codes seen together in one camera frame, one photo, or one typed entry. */
-  async function onIntake(codes, source) {
+  async function onIntake(codes, source, hint) {
     const typed = source === 'typed';
     const cls = codes.map((c) => Object.assign(C.classify(c), { raw: c }));
     const slotHit = cls.find((x) => x.type === 'slot');
     if (slotHit) {
-      if (!C.slotList(shop).includes(slotHit.slot)) { beep(false); toast(t('noSlot'), 'warn'); return; }
-      if (slotHit.slot !== session.slot) { setSlot(slotHit.slot); beep(true); toast(t('slotSet') + ': ' + slotHit.slot, 'ok'); }
+      if (!C.slotList(shop).includes(slotHit.slot)) { signal('bad', t('noSlot')); return; }
+      if (slotHit.slot !== session.slot) { setSlot(slotHit.slot); signal('slot', t('slotSet'), '', slotHit.slot); }
       return;
     }
     let parcels = cls.filter((x) => x.type === 'parcel').map((x) => x.raw);
-    if (!parcels.length) { if (typed) { beep(false); toast(t('notParcel'), 'warn'); } return; }
+    if (!parcels.length) { if (typed) signal('bad', t('notParcel')); return; }
     const now = Date.now();
     // The camera sees the same label many times a second while it is in view: ignore a code for 30 s
     // after it was handled. Photos and typed numbers are deliberate and always count.
@@ -3364,7 +3437,7 @@ window.FF_WASM_URL = "zxing_reader.wasm";
     if (source === 'cam') parcels = parcels.filter((c) => !session.seen.has(C.norm(c)));
     if (!parcels.length) return;
     parcels.forEach((c) => session.seen.set(C.norm(c), now));
-    if (!session.slot) { beep(false); toast(t('noSlot'), 'warn'); return; }
+    if (!session.slot) { signal('bad', t('noSlot')); return; }
     parcels = C.rankCodes(parcels);
     // Codes arriving within 1.5 s of a camera check-in belong to the same label (DHL and DPD print several).
     if (source === 'cam' && session.last && now - session.last.at < 1500) {
@@ -3373,21 +3446,21 @@ window.FF_WASM_URL = "zxing_reader.wasm";
       return;
     }
     try {
-      const carrier = C.groupCarrier(parcels) || (session.carrier === 'Auto' ? null : session.carrier);
+      const carrier = hint || C.groupCarrier(parcels) || (session.carrier === 'Auto' ? null : session.carrier);
       const r = await api.checkin({ raw: parcels[0], slot: session.slot, carrier });
       if (r.duplicate) {
-        beep(false);
+        signal('dup', t('already'), r.parcel.carrier + ' ···' + r.parcel.last4, r.parcel.slot);
         session.log.unshift({ kind: 'dup', p: r.parcel, at: now });
       } else {
         for (const c of parcels.slice(1)) { try { await api.addBarcode(r.parcel.id, c); } catch (e) { /* ignore */ } }
-        beep(true);
+        signal('ok', t('scanned'), r.parcel.carrier + ' ···' + r.parcel.last4, r.parcel.slot);
         session.last = { id: r.parcel.id, at: now };
         session.log.unshift({ kind: 'ok', p: r.parcel, at: now });
         const c = $('#cnt'); if (c) c.textContent = (+c.textContent || 0) + 1;
       }
       session.log = session.log.slice(0, 30);
       renderLog();
-    } catch (e) { beep(false); toast(e.message, 'warn'); }
+    } catch (e) { signal('bad', e.message); }
   }
   function renderLog() {
     const ul = $('#log'); if (!ul) return;
@@ -3438,8 +3511,8 @@ window.FF_WASM_URL = "zxing_reader.wasm";
         // Confirmation scan of a physical parcel against the open ticket.
         const hits = await api.findForScan(code);
         const m = pickupSet.find((p) => !p.done && hits.some((h) => h.id === p.id));
-        if (m) { await api.setStatus([m.id], 'picked'); m.done = true; beep(true); toast(t('handed') + ' ✓', 'ok'); }
-        else { beep(false); toast(t('wrong'), 'bad'); }
+        if (m) { await api.setStatus([m.id], 'picked'); m.done = true; signal('ok', t('handed'), m.carrier + ' ···' + m.last4, m.slot); }
+        else { signal('bad', t('wrong')); }
       } else if (cls.type === 'parcel') {
         pickupSet = (await api.findForScan(code)).map((p) => Object.assign(p, { done: false }));
         beep(!!pickupSet.length);
